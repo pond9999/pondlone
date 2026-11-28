@@ -114,6 +114,37 @@
       return "฿" + Number(num || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function requestLoginJSONP(username, password) {
+      return new Promise((resolve, reject) => {
+        const callbackName = 'jsonp_cb_' + Math.round(100000 * Math.random());
+        const script = document.createElement('script');
+        
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error("หมดเวลาการเชื่อมต่อ (ตรวจสอบสิทธิ์ Deploy ใน Apps Script ว่าเป็น Anyone หรือไม่)"));
+        }, 10000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          delete window[callbackName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[callbackName] = function(data) {
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = function() {
+          cleanup();
+          reject(new Error("ไม่สามารถโหลดข้อมูลได้ (ตรวจสอบลิงก์ URL หรือสิทธิ์ Anyone ใน Apps Script)"));
+        };
+
+        script.src = `${SCRIPT_URL}?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&callback=${callbackName}`;
+        document.body.appendChild(script);
+      });
+    }
+
     document.getElementById('login-btn').addEventListener('click', async function() {
       const username = document.getElementById('username').value.trim();
       const password = document.getElementById('password').value.trim();
@@ -130,9 +161,7 @@
       errorMsg.textContent = "";
 
       try {
-        const targetUrl = `${SCRIPT_URL}?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
-        const response = await fetch(targetUrl);
-        const data = await response.json();
+        const data = await requestLoginJSONP(username, password);
 
         if (data.status === "success") {
           document.getElementById('user-fullname').textContent = "คุณ " + data.fullname;
@@ -148,7 +177,7 @@
           errorMsg.textContent = data.message || "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
         }
       } catch (err) {
-        errorMsg.textContent = "เชื่อมต่อไม่สำเร็จ: " + err.message;
+        errorMsg.textContent = err.message;
       } finally {
         btn.disabled = false;
         btn.textContent = "เข้าสู่ระบบ";
