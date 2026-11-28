@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบตรวจสอบยอดสินเชื่อ</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --card: rgba(255, 255, 255, 0.85);
+      --primary: #0071e3;
+      --text: #1d1d1f;
+      --subtext: #86868b;
+      --danger: #ff3b30;
+      --success: #34c759;
+    }
+    * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; align-items: center;
+      min-height: 100vh; padding: 20px;
+    }
+    .container {
+      width: 100%; max-width: 420px; background: var(--card);
+      backdrop-filter: blur(20px); border-radius: 24px;
+      padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+      border: 1px solid rgba(255,255,255,0.6);
+    }
+    h2 { margin: 0 0 8px; font-weight: 600; font-size: 22px; text-align: center; }
+    p.subtitle { margin: 0 0 24px; color: var(--subtext); font-size: 14px; text-align: center; }
+    .input-group { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; color: var(--subtext); margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 12px 16px; border-radius: 12px;
+      border: 1px solid #d2d2d7; font-size: 15px; outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: var(--primary); }
+    button {
+      width: 100%; padding: 14px; border: none; border-radius: 12px;
+      background: var(--primary); color: #fff; font-size: 16px;
+      font-weight: 500; cursor: pointer; margin-top: 8px;
+    }
+    button:disabled { background: #a1a1a6; }
+    .error-msg { color: var(--danger); font-size: 13px; text-align: center; margin-top: 12px; }
+    
+    /* Dashboard */
+    .hidden { display: none; }
+    .highlight-box {
+      background: #ffffff; border-radius: 18px; padding: 20px;
+      text-align: center; margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    }
+    .highlight-label { font-size: 13px; color: var(--subtext); }
+    .highlight-amount { font-size: 32px; font-weight: 600; color: var(--primary); margin: 4px 0; }
+    .due-badge {
+      display: inline-block; background: #fff2f0; color: var(--danger);
+      padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500;
+    }
+    .info-row {
+      display: flex; justify-content: space-between; padding: 14px 0;
+      border-bottom: 1px solid #e5e5ea; font-size: 14px;
+    }
+    .info-row:last-of-type { border-bottom: none; }
+    .logout-btn { background: #e5e5ea; color: var(--text); margin-top: 24px; }
+  </style>
+</head>
+<body>
+
+  <!-- หน้า Login -->
+  <div class="container" id="login-view">
+    <h2>เข้าสู่ระบบลูกหนี้</h2>
+    <p class="subtitle">กรอกชื่อผู้ใช้และรหัสผ่านเพื่อตรวจสอบยอดชำระ</p>
+    <div class="input-group">
+      <label>ชื่อผู้ใช้ (Username)</label>
+      <input type="text" id="username" placeholder="ระบุชื่อผู้ใช้">
+    </div>
+    <div class="input-group">
+      <label>รหัสผ่าน (Password)</label>
+      <input type="password" id="password" placeholder="ระบุรหัสผ่าน">
+    </div>
+    <button id="login-btn" onclick="handleLogin()">เข้าสู่ระบบ</button>
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <!-- หน้า Dashboard แสดงยอดหนี้ -->
+  <div class="container hidden" id="dashboard-view">
+    <h2 id="user-fullname">สวัสดี</h2>
+    <p class="subtitle">รายละเอียดยอดสินเชื่อของคุณ</p>
+
+    <div class="highlight-box">
+      <div class="highlight-label">ยอดชำระงวดถัดไป</div>
+      <div class="highlight-amount" id="next-payment">฿0</div>
+      <div class="due-badge" id="due-date">ครบกำหนด: -</div>
+    </div>
+
+    <div class="info-row">
+      <span style="color: var(--subtext);">ยอดเงินต้นทั้งหมด</span>
+      <strong id="total-loan">฿0</strong>
+    </div>
+    <div class="info-row">
+      <span style="color: var(--subtext);">ชำระแล้วทั้งหมด</span>
+      <strong style="color: var(--success);" id="paid-amount">฿0</strong>
+    </div>
+    <div class="info-row">
+      <span style="color: var(--subtext);">ยอดหนี้คงเหลือ</span>
+      <strong style="color: var(--danger);" id="remaining-balance">฿0</strong>
+    </div>
+
+    <button class="logout-btn" onclick="logout()">ออกจากระบบ</button>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw1wSi6qLeEe3SIkt6F8DjmV00yUTOeGOjp9J9pcO2fV6791mEQTRACYLy32grnHxHj_w/exec";
+
+    function formatMoney(num) {
+      return "฿" + Number(num).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function handleLogin() {
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const btn = document.getElementById('login-btn');
+      const errorMsg = document.getElementById('error-msg');
+
+      if (!username || !password) {
+        errorMsg.textContent = "กรุณากรอกข้อมูลให้ครบถ้วน";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "กำลังตรวจสอบ...";
+      errorMsg.textContent = "";
+
+      try {
+        const response = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          body: JSON.stringify({ username, password })
+        });
+        const data = await response.json();
+
+        if (data.status === "success") {
+          document.getElementById('user-fullname').textContent = "คุณ " + data.fullname;
+          document.getElementById('next-payment').textContent = formatMoney(data.next_payment);
+          document.getElementById('due-date').textContent = "ครบกำหนดชำระ: " + data.due_date;
+          document.getElementById('total-loan').textContent = formatMoney(data.total_loan);
+          document.getElementById('paid-amount').textContent = formatMoney(data.paid_amount);
+          document.getElementById('remaining-balance').textContent = formatMoney(data.remaining_balance);
+
+          document.getElementById('login-view').classList.add('hidden');
+          document.getElementById('dashboard-view').classList.remove('hidden');
+        } else {
+          errorMsg.textContent = data.message;
+        }
+      } catch (err) {
+        errorMsg.textContent = "เกิดข้อผิดพลาดในการเชื่อมต่อระบบ";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "เข้าสู่ระบบ";
+      }
+    }
+
+    function logout() {
+      document.getElementById('username').value = "";
+      document.getElementById('password').value = "";
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.get
