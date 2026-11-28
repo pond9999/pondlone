@@ -43,9 +43,7 @@
       font-weight: 500; cursor: pointer; margin-top: 8px;
     }
     button:disabled { background: #a1a1a6; }
-    .error-msg { color: var(--danger); font-size: 13px; text-align: center; margin-top: 12px; }
-    
-    /* Dashboard */
+    .error-msg { color: var(--danger); font-size: 13px; text-align: center; margin-top: 12px; word-break: break-word; }
     .hidden { display: none; }
     .highlight-box {
       background: #ffffff; border-radius: 18px; padding: 20px;
@@ -68,7 +66,6 @@
 </head>
 <body>
 
-  <!-- หน้า Login -->
   <div class="container" id="login-view">
     <h2>เข้าสู่ระบบลูกหนี้</h2>
     <p class="subtitle">กรอกชื่อผู้ใช้และรหัสผ่านเพื่อตรวจสอบยอดชำระ</p>
@@ -80,11 +77,10 @@
       <label>รหัสผ่าน (Password)</label>
       <input type="password" id="password" placeholder="ระบุรหัสผ่าน">
     </div>
-    <button id="login-btn" onclick="handleLogin()">เข้าสู่ระบบ</button>
+    <button type="button" id="login-btn">เข้าสู่ระบบ</button>
     <div class="error-msg" id="error-msg"></div>
   </div>
 
-  <!-- หน้า Dashboard แสดงยอดหนี้ -->
   <div class="container hidden" id="dashboard-view">
     <h2 id="user-fullname">สวัสดี</h2>
     <p class="subtitle">รายละเอียดยอดสินเชื่อของคุณ</p>
@@ -108,17 +104,17 @@
       <strong style="color: var(--danger);" id="remaining-balance">฿0</strong>
     </div>
 
-    <button class="logout-btn" onclick="logout()">ออกจากระบบ</button>
+    <button type="button" class="logout-btn" id="logout-btn">ออกจากระบบ</button>
   </div>
 
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw1wSi6qLeEe3SIkt6F8DjmV00yUTOeGOjp9J9pcO2fV6791mEQTRACYLy32grnHxHj_w/exec";
 
     function formatMoney(num) {
-      return "฿" + Number(num).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return "฿" + Number(num || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    async function handleLogin() {
+    document.getElementById('login-btn').addEventListener('click', async function() {
       const username = document.getElementById('username').value.trim();
       const password = document.getElementById('password').value.trim();
       const btn = document.getElementById('login-btn');
@@ -136,9 +132,17 @@
       try {
         const response = await fetch(SCRIPT_URL, {
           method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ username, password })
         });
-        const data = await response.json();
+        
+        const text = await response.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error("เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (อาจตั้งค่าสิทธิ์ Deploy ไม่ใช่ Anyone)");
+        }
 
         if (data.status === "success") {
           document.getElementById('user-fullname').textContent = "คุณ " + data.fullname;
@@ -151,18 +155,22 @@
           document.getElementById('login-view').classList.add('hidden');
           document.getElementById('dashboard-view').classList.remove('hidden');
         } else {
-          errorMsg.textContent = data.message;
+          errorMsg.textContent = data.message || "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
         }
       } catch (err) {
-        errorMsg.textContent = "เกิดข้อผิดพลาดในการเชื่อมต่อระบบ";
+        errorMsg.textContent = "เชื่อมต่อไม่สำเร็จ: " + err.message;
       } finally {
         btn.disabled = false;
         btn.textContent = "เข้าสู่ระบบ";
       }
-    }
+    });
 
-    function logout() {
+    document.getElementById('logout-btn').addEventListener('click', function() {
       document.getElementById('username').value = "";
       document.getElementById('password').value = "";
       document.getElementById('dashboard-view').classList.add('hidden');
-      document.get
+      document.getElementById('login-view').classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>
