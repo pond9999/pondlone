@@ -14,6 +14,7 @@
       --subtext: #86868b;
       --danger: #ff3b30;
       --success: #34c759;
+      --kbank: #138f2d;
     }
     * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
     body {
@@ -41,6 +42,7 @@
       width: 100%; padding: 14px; border: none; border-radius: 12px;
       background: var(--primary); color: #fff; font-size: 16px;
       font-weight: 500; cursor: pointer; margin-top: 8px;
+      transition: opacity 0.2s, background-color 0.2s;
     }
     button:disabled { background: #a1a1a6; }
     .error-msg { color: var(--danger); font-size: 13px; text-align: center; margin-top: 12px; word-break: break-word; }
@@ -61,7 +63,58 @@
       border-bottom: 1px solid #e5e5ea; font-size: 14px;
     }
     .info-row:last-of-type { border-bottom: none; }
-    .logout-btn { background: #e5e5ea; color: var(--text); margin-top: 24px; }
+
+    /* กล่องข้อมูลบัญชีธนาคาร */
+    .bank-box {
+      background: #f2fbf4;
+      border: 1px solid #ccebd3;
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .bank-info { text-align: left; }
+    .bank-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--kbank);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bank-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--kbank); display: inline-block;
+    }
+    .bank-acc {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 2px 0;
+      letter-spacing: 0.5px;
+    }
+    .bank-holder {
+      font-size: 12px;
+      color: var(--subtext);
+    }
+    .copy-btn {
+      width: auto;
+      padding: 8px 14px;
+      margin-top: 0;
+      font-size: 13px;
+      border-radius: 10px;
+      background: var(--kbank);
+      color: #fff;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .copy-btn.copied {
+      background: #1d1d1f;
+    }
+
+    .logout-btn { background: #e5e5ea; color: var(--text); margin-top: 20px; }
   </style>
 </head>
 <body>
@@ -104,6 +157,16 @@
       <strong style="color: var(--danger);" id="remaining-balance">฿0</strong>
     </div>
 
+    <!-- ช่องทางโอนชำระเงิน -->
+    <div class="bank-box">
+      <div class="bank-info">
+        <div class="bank-name"><span class="bank-dot"></span>ธนาคารกสิกรไทย (KBank)</div>
+        <div class="bank-acc" id="acc-number">063-3-57624-6</div>
+        <div class="bank-holder">ชื่อบัญชี: ธเนศพล โสภาอินทร์</div>
+      </div>
+      <button type="button" class="copy-btn" id="copy-btn" onclick="copyAccount()">คัดลอกเลข</button>
+    </div>
+
     <button type="button" class="logout-btn" id="logout-btn">ออกจากระบบ</button>
   </div>
 
@@ -112,6 +175,40 @@
 
     function formatMoney(num) {
       return "฿" + Number(num || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function copyAccount() {
+      const rawNumber = "0633576246";
+      const btn = document.getElementById('copy-btn');
+      
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(rawNumber).then(() => {
+          showCopiedState(btn);
+        }).catch(() => {
+          fallbackCopy(rawNumber, btn);
+        });
+      } else {
+        fallbackCopy(rawNumber, btn);
+      }
+    }
+
+    function fallbackCopy(text, btn) {
+      const tempInput = document.createElement("input");
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand("copy");
+      document.body.removeChild(tempInput);
+      showCopiedState(btn);
+    }
+
+    function showCopiedState(btn) {
+      btn.textContent = "คัดลอกแล้ว ✓";
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = "คัดลอกเลข";
+        btn.classList.remove('copied');
+      }, 2000);
     }
 
     function requestLoginJSONP(username, password) {
